@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <style>
+    body {
+      background: #2d2d2d;
+      color: #e5e5e5;
+      font-family: "Segoe UI", sans-serif;
+      font-size: 13px;
+      padding: 12px;
+    }
+    .row {
+      display: flex;
+      flex-direction: column;
+      margin-bottom: 14px;
+    }
+    label {
+      margin-bottom: 4px;
+      color: #c0c0c0;
+    }
+    select, input {
+      background: #3d3d3d;
+      color: #fff;
+      border: 1px solid #555;
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 13px;
+    }
+    .hint {
+      color: #888;
+      font-size: 11px;
+      margin-top: 4px;
+      line-height: 1.4;
+    }
+    .row.hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="row">
+    <label for="mode">Weekly row mode</label>
+    <select id="mode">
+      <option value="subscription">Subscription — track against a weekly budget</option>
+      <option value="payg">Pay-as-you-go — no cap, just show spend</option>
+    </select>
+  </div>
+
+  <div class="row" id="planRow">
+    <label for="plan">Plan preset</label>
+    <select id="plan">
+      <option value="114">Pro (~$114/week)</option>
+      <option value="570">Max 5x (~$570/week, est.)</option>
+      <option value="2280">Max 20x (~$2280/week, est.)</option>
+      <option value="custom">Custom</option>
+    </select>
+  </div>
+
+  <div class="row" id="budgetRow">
+    <label for="budget">Weekly budget ($)</label>
+    <input id="budget" type="number" min="1" step="1" value="114" />
+    <div class="hint">
+      Anthropic doesn't publish official $ figures for any plan. Pro's is a rough estimate of
+      token value at raw API rates; Max 5x/20x are linear extrapolations from that (5x/20x the
+      usage), not confirmed numbers. Pick "Custom" to set your own — this is a relative burn-rate
+      gauge, not a real quota.
+    </div>
+  </div>
+
+  <div class="hint">Shared across all 4 keys of this tile.</div>
+
+  <script>
+    let uuid, actionInfo, websocket;
+
+    function connectElgatoStreamDeckSocket(inPort, inUUID, inRegisterEvent, inInfo, inActionInfo) {
+      uuid = inUUID;
+      actionInfo = inActionInfo;
+      websocket = new WebSocket('ws://127.0.0.1:' + inPort);
+
+      websocket.onopen = () => {
+        websocket.send(JSON.stringify({ event: inRegisterEvent, uuid: inUUID }));
+        websocket.send(JSON.stringify({ event: 'getGlobalSettings', context: inUUID }));
+      };
+
+      websocket.onmessage = (evt) => {
+        const msg = JSON.parse(evt.data);
+        if (msg.event === 'didReceiveGlobalSettings') {
+          applySettings(msg.payload.settings || {});
+        }
+      };
+    }
+
+    const PRESET_VALUES = ['114', '570', '2280'];
+
+    function toggleRows(mode) {
+      const show = mode === 'subscription';
+      document.getElementById('planRow').classList.toggle('hidden', !show);
+      document.getElementById('budgetRow').classList.toggle('hidden', !show);
+    }
+
+    function applySettings(settings) {
+      const mode = settings.mode || 'subscription';
+      const budget = settings.budget || 114;
+      document.getElementById('mode').value = mode;
+      document.getElementById('budget').value = budget;
+      document.getElementById('plan').value = PRESET_VALUES.includes(String(budget)) ? String(budget) : 'custom';
+      toggleRows(mode);
+    }
+
+    function saveSettings() {
+      const mode = document.getElementById('mode').value;
+      const budget = Number(document.getElementById('budget').value) || 114;
+      toggleRows(mode);
+      if (websocket && websocket.readyState === 1) {
+        websocket.send(JSON.stringify({ event: 'setGlobalSettings', context: uuid, payload: { mode, budget } }));
+      }
+    }
+
+    document.getElementById('mode').addEventListener('change', saveSettings);
+    document.getElementById('budget').addEventListener('change', saveSettings);
+    document.getElementById('budget').addEventListener('input', saveSettings);
+    document.getElementById('plan').addEventListener('change', () => {
+      const plan = document.getElementById('plan').value;
+      if (plan !== 'custom') {
+        document.getElementById('budget').value = plan;
+      }
+      saveSettings();
+    });
+
+    window.connectElgatoStreamDeckSocket = connectElgatoStreamDeckSocket;
+  </script>
+</body>
+</html>

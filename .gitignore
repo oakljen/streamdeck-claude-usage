@@ -1,0 +1,4 @@
+node_modules/
+*.log
+com.oakley.claudeusage.sdPlugin/logs/
+*.streamDeckPlugin

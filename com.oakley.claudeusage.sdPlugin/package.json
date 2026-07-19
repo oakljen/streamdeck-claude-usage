@@ -1,0 +1,10 @@
+{
+  "name": "com.oakley.claudeusage",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "ws": "^8.18.0",
+    "@napi-rs/canvas": "^0.1.53"
+  }
+}
